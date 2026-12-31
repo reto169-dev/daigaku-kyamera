@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0a0c12" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="大学きゃめら" />
+<meta name="description" content="科目を1タップで選んで無音撮影。撮った写真は科目・日付別に端末内へ保存される大学生用カメラ。" />
+<link rel="manifest" href="assets/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<link rel="icon" type="image/png" href="assets/icon-192.png" />
+<title>大学きゃめら</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif;
+    background:#07090f;color:#eef1f8;
+    background-image:radial-gradient(900px 500px at 85% -10%,rgba(64,196,255,.14),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(255,122,89,.11),transparent 60%);
+    overscroll-behavior:none;
+  }
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit;min-height:36px}
+  input{font-family:inherit}
+  /* ---------- app shell (ホーム画面版：全画面) ---------- */
+  .app{
+    max-width:520px;margin:0 auto;height:100dvh;position:relative;
+    background:#0a0c12;display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.55);
+  }
+  @media (max-width:560px){.app{max-width:none;box-shadow:none}}
+  .screen{flex:1;overflow:hidden;display:none;flex-direction:column;min-height:0}
+  .screen.active{display:flex}
+  /* camera */
+  .cam-head{padding:calc(12px + env(safe-area-inset-top,0px)) 18px 12px;flex:none}
+  .cam-head .row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .cam-head .ttl{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:20px;margin-right:auto}
+  .silent{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#9fe8c1;background:rgba(46,204,133,.14);padding:6px 11px;border-radius:999px;white-space:nowrap}
+  .home-btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:#141824;background:#ffd166;padding:8px 13px;border-radius:999px;white-space:nowrap;min-height:36px}
+  .home-btn svg{width:15px;height:15px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:2px}
+  .chip{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;background:#1b2030;color:#c6cde0;font-weight:700;font-size:14px;border:2px solid transparent;transition:.15s}
+  .chip .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .chip.sel{background:#fff;color:#141824}
+  .chip.add{border:2px dashed #3a4258;color:#9aa5bf;background:transparent}
+  .viewfinder{flex:1;position:relative;margin:2px 14px;border-radius:26px;overflow:hidden;background:#20242e;touch-action:none;min-height:0}
+  .board-scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#2b2f3a,#1d2029 70%)}
+  .board{
+    width:118%;aspect-ratio:4/2.9;background:linear-gradient(160deg,#1e4d3f,#173c31 60%,#14332a);
+    border:10px solid #6b4a2f;border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.5);
+    color:#f2f5ee;padding:18px 22px;transform-origin:center;position:relative;flex:none;
+    font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;
+  }
+  .board::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 20%,rgba(255,255,255,.10),transparent 55%);pointer-events:none}
+  .board .b-ttl{font-size:21px;font-weight:900;border-bottom:2px solid rgba(255,255,255,.55);padding-bottom:6px;margin-bottom:10px;display:inline-block}
+  .board .b-line{font-size:16.5px;line-height:1.75;font-weight:700;white-space:nowrap}
+  .board .b-line .y{color:#ffe08a}.board .b-line .p{color:#ffb3c7}.board .b-line .b{color:#a8dcff}
+  .board .b-sub{font-size:13px;opacity:.85;margin-top:8px;line-height:1.7}
+  #vfBoard{width:96%}
+  .desks{position:absolute;left:0;right:0;bottom:0;height:16%;background:linear-gradient(180deg,transparent,#14161d 55%);pointer-events:none}
+  .vf-ui{position:absolute;inset:0;pointer-events:none}
+  .vf-frame{position:absolute;inset:14px;border:1.5px solid rgba(255,255,255,.35);border-radius:16px}
+  .zoom-badge{position:absolute;top:24px;right:24px;background:rgba(10,12,18,.72);color:#fff;font-weight:900;font-size:14px;padding:6px 12px;border-radius:999px;backdrop-filter:blur(4px)}
+  .save-to{position:absolute;top:24px;left:24px;background:rgba(10,12,18,.72);color:#fff;font-weight:700;font-size:12.5px;padding:7px 12px;border-radius:999px;display:flex;gap:7px;align-items:center}
+  .save-to .dot{width:9px;height:9px;border-radius:50%}
+  .pinch-hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:rgba(10,12,18,.65);color:#e8ecf6;font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;white-space:nowrap}
+  .cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000;transform-origin:center}
+  .viewfinder.live .cam-video{display:block}
+  .viewfinder.live .board-scene,.viewfinder.live .desks{display:none}
+  .cam-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:rgba(8,10,16,.45);z-index:5}
+  .viewfinder.live .cam-start{display:none}
+  .cam-start p{margin:0;color:#e8ecf6;font-size:13px;line-height:1.7;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .cam-start .start-btn{background:#ffd166;color:#141824;font-weight:900;font-size:16px;padding:15px 26px;border-radius:999px;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+  .cam-start .file-btn{background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:13px;padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.35)}
+  .cam-start .link-btn{color:#cdd5e8;font-weight:700;font-size:12.5px;padding:6px 10px;text-decoration:underline;text-underline-offset:3px}
+  .cam-start button[hidden]{display:none}
+  .cam-start .start-btn:disabled{opacity:.6}
+  .flip-btn{position:absolute;right:22px;bottom:58px;width:46px;height:46px;border-radius:50%;background:rgba(10,12,18,.72);color:#fff;display:none;place-items:center;pointer-events:auto;backdrop-filter:blur(4px)}
+  .viewfinder.live .flip-btn{display:grid}
+  .flip-btn svg{width:22px;height:22px}
+  .thumb-btn img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .ph img.ph-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .detail-photo.real{padding:0;background:#000}
+  .detail-photo.real img{width:100%;display:block;max-height:62vh;object-fit:contain;background:#000}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
+  .flash.go{animation:flash .35s ease-out}
+  @keyframes flash{0%{opacity:.9}100%{opacity:0}}
+  .cam-controls{flex:none;padding:14px 22px 8px}
+  .zoom-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .zoom-btn{width:44px;height:44px;border-radius:50%;background:#1b2030;color:#fff;font-size:22px;font-weight:900;display:grid;place-items:center;flex:none}
+  .zoom-btn:active{background:#2a3049}
+  input[type=range]{flex:1;accent-color:#ffd166;height:36px;min-width:0}
+  .zoom-val{font-weight:900;font-size:15px;min-width:52px;text-align:right}
+  .shutter-row{display:flex;align-items:center;justify-content:space-between;padding:0 6px 6px}
+  .thumb-btn{width:54px;height:54px;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.5);padding:0;position:relative;background:#1e4d3f;flex:none}
+  .thumb-btn .mini{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:900;color:#eafff2;padding:2px;text-align:center;line-height:1.3}
+  .shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:#ffd166;display:grid;place-items:center;transition:transform .1s;flex:none}
+  .shutter:active{transform:scale(.92)}
+  .shutter span{width:56px;height:56px;border-radius:50%;background:#fff;display:block}
+  .corr-toggle{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#aeb7cd;width:54px;flex:none}
+  .switch{width:50px;height:30px;border-radius:999px;background:#2a3049;position:relative;transition:.2s;flex:none;min-height:30px}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#8b94ad;transition:.2s}
+  .switch.on{background:#2ecc85}
+  .switch.on::after{left:23px;background:#fff}
+  /* tab bar */
+  .tabbar{flex:none;display:flex;border-top:1px solid rgba(255,255,255,.09);background:rgba(13,16,24,.96);padding:8px 30px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#7e88a3;padding:6px 0;border-radius:14px}
+  .tab.sel{color:#ffd166}
+  .tab svg{width:24px;height:24px}
+  /* library */
+  .lib-head{padding:calc(14px + env(safe-area-inset-top,0px)) 20px 8px;flex:none}
+  .lib-head h2{font-family:"Zen Maru Gothic",sans-serif;font-size:21px;margin:0 0 4px;font-weight:900}
+  .lib-head p{margin:0;color:#8b94ad;font-size:12.5px;line-height:1.7}
+  .lib-body{flex:1;overflow-y:auto;padding:12px 18px 20px;min-height:0;-webkit-overflow-scrolling:touch}
+  .sample-banner{background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.35);border-radius:18px;padding:14px 16px;margin-bottom:14px}
+  .sample-banner p{margin:0 0 10px;font-size:13px;line-height:1.75;color:#e8dfc4}
+  .sample-banner button{background:#ffd166;color:#141824;font-weight:900;font-size:13.5px;padding:10px 16px;border-radius:999px}
+  .subj-card{width:100%;display:flex;align-items:center;gap:14px;background:#171b28;border:1px solid rgba(255,255,255,.07);border-radius:20px;padding:16px;margin-bottom:12px;text-align:left}
+  .subj-card .badge{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:19px;color:#10131c;flex:none}
+  .subj-card .meta{flex:1;min-width:0}
+  .subj-card .name{font-weight:900;font-size:16.5px}
+  .subj-card .sub{color:#8b94ad;font-size:12.5px;margin-top:2px}
+  .subj-card .chev{color:#5d6782;font-size:20px;font-weight:900}
+  .back-btn{display:inline-flex;align-items:center;gap:4px;color:#ffd166;font-weight:900;font-size:14px;padding:6px 8px 6px 0}
+  .date-label{font-weight:900;font-size:14px;color:#cdd5e8;margin:18px 2px 10px;display:flex;align-items:center;gap:10px}
+  .date-label::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
+  .date-label .cnt{color:#7e88a3;font-weight:700;font-size:12px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .ph{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:1;padding:0;background:#173c31;text-align:left;user-select:none;-webkit-user-select:none}
+  .ph .mini-board{position:absolute;inset:0;padding:9px 10px;color:#f2f5ee;font-family:"Zen Maru Gothic",sans-serif}
+  .ph .mini-board .t{font-size:12.5px;font-weight:900;line-height:1.35}
+  .ph .mini-board .l{font-size:10px;opacity:.85;line-height:1.6;margin-top:4px;white-space:nowrap;overflow:hidden}
+  .ph .ph-foot{position:absolute;left:0;right:0;bottom:0;padding:14px 9px 7px;background:linear-gradient(180deg,transparent,rgba(5,8,10,.82));font-size:10.5px;font-weight:700;color:#e8ecf6;display:flex;justify-content:space-between;align-items:center}
+  .ph .ai-mark{background:#ffd166;color:#141824;border-radius:6px;padding:1px 6px;font-size:9.5px;font-weight:900}
+  .ph .sample-mark{background:rgba(255,255,255,.85);color:#141824;border-radius:6px;padding:1px 6px;font-size:9.5px;font-weight:900}
+  .empty{text-align:center;color:#8b94ad;padding:44px 20px;line-height:1.9;font-size:14px}
+  /* detail */
+  .detail-body{flex:1;overflow-y:auto;padding:6px 18px 24px;min-height:0;-webkit-overflow-scrolling:touch}
+  .detail-photo{border-radius:20px;overflow:hidden;position:relative;background:linear-gradient(180deg,#262b38,#191d28);padding:26px 18px 30px}
+  .detail-photo .board{width:100%}
+  .detail-photo .board .b-line{white-space:normal}
+  .corr-tag{position:absolute;top:12px;left:12px;background:rgba(10,12,18,.75);color:#9fe8c1;font-size:11.5px;font-weight:900;padding:6px 11px;border-radius:999px;z-index:2}
+  .seg{display:flex;background:#171b28;border-radius:999px;padding:4px;margin:14px 0 4px}
+  .seg button{flex:1;padding:9px;border-radius:999px;font-weight:900;font-size:13.5px;color:#8b94ad}
+  .seg button.sel{background:#fff;color:#141824}
+  .detail-meta{display:flex;align-items:center;gap:10px;margin:14px 2px 0}
+  .detail-meta .dot{width:11px;height:11px;border-radius:50%;flex:none}
+  .detail-meta .t{font-weight:900;font-size:16px}
+  .detail-meta .d{color:#8b94ad;font-size:12.5px;margin-left:auto;white-space:nowrap}
+  .ai-box{margin-top:18px;background:linear-gradient(160deg,rgba(255,209,102,.14),rgba(255,209,102,.05));border:1px solid rgba(255,209,102,.35);border-radius:20px;padding:18px}
+  .ai-box h3{margin:0 0 6px;font-size:15px;font-family:"Zen Maru Gothic",sans-serif;font-weight:900}
+  .ai-box p{margin:0;color:#c9d1e4;font-size:13.5px;line-height:1.8}
+  .ai-box ul{margin:8px 0 0;padding-left:1.25em;line-height:1.95;font-size:14.5px;color:#f3f5fb}
+  .ai-btn{width:100%;margin-top:14px;background:#ffd166;color:#141824;font-weight:900;font-size:15.5px;padding:15px;border-radius:16px}
+  .ai-btn:disabled{opacity:.55}
+  .quota{margin-top:12px;font-size:12px;color:#aeb7cd}
+  .quota .bar{height:7px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+  .quota .fill{height:100%;background:#2ecc85;border-radius:99px;transition:width .4s}
+  .dots{animation:dots 1s steps(4) infinite}
+  @keyframes dots{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+  /* sheets & toast */
+  .overlay{position:absolute;inset:0;background:rgba(4,6,10,.6);display:none;align-items:flex-end;z-index:30}
+  .overlay.open{display:flex}
+  .sheet{background:#1a1f2e;width:100%;border-radius:26px 26px 0 0;padding:14px 18px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));animation:up .25s ease-out;max-height:86%;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  .sheet .grip{width:44px;height:5px;border-radius:99px;background:#3a4258;margin:0 auto 14px}
+  .sheet h3{margin:0 0 4px;font-size:16px;font-family:"Zen Maru Gothic",sans-serif;font-weight:900}
+  .sheet .sub{color:#8b94ad;font-size:12.5px;margin:0 0 14px;line-height:1.7}
+  .sheet-item{width:100%;display:flex;align-items:center;gap:13px;padding:15px 14px;border-radius:15px;background:rgba(255,255,255,.05);margin-bottom:9px;font-weight:700;font-size:15px;text-align:left}
+  .sheet-item:active{background:rgba(255,255,255,.11)}
+  .sheet-item.danger{color:#ff8f8f}
+  .sheet-item .ic{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+  .sheet-item .ic svg{width:18px;height:18px}
+  .sheet input[type=text]{width:100%;background:#10131c;border:2px solid #2c3348;border-radius:14px;color:#fff;font-size:16px;padding:14px 16px;outline:none;margin-bottom:12px}
+  .sheet input[type=text]:focus{border-color:#ffd166}
+  .primary-btn{width:100%;background:#ffd166;color:#141824;font-weight:900;font-size:15.5px;padding:15px;border-radius:16px}
+  .color-preview{display:flex;align-items:center;gap:9px;font-size:13px;color:#aeb7cd;margin-bottom:14px;font-weight:700}
+  .color-preview .dot{width:16px;height:16px;border-radius:50%}
+  .guide-sec{margin:0 0 16px}
+  .guide-sec h4{margin:0 0 8px;font-size:14px;font-weight:900}
+  .guide-sec ol,.guide-sec ul{margin:0;padding-left:1.35em;line-height:1.95;color:#cdd5e8;font-size:13.5px}
+  .guide-sec b{color:#fff}
+  .guide-sec p{margin:0;color:#cdd5e8;font-size:13.5px;line-height:1.85}
+  .toast{position:absolute;left:50%;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,16px);background:#fff;color:#141824;font-weight:900;font-size:13.5px;padding:12px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:40;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- ===== カメラ画面 ===== -->
+  <section class="screen active" id="scr-camera">
+    <div class="cam-head">
+      <div class="row">
+        <span class="ttl">大学きゃめら</span>
+        <span class="silent" id="silentBadge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
+          <span id="silentTxt">無音</span>
+        </span>
+        <button class="home-btn" id="homeBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M6 10v9h12v-9"/><path d="M12 12v6M9 15h6"/></svg>
+          ホーム画面
+        </button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="viewfinder" id="viewfinder" aria-label="カメラプレビュー。ピンチでズームできます">
+      <div class="board-scene"><div class="board" id="vfBoard"></div></div>
+      <div class="desks"></div>
+      <video class="cam-video" id="camVideo" playsinline muted autoplay></video>
+      <div class="cam-start" id="camStart">
+        <p id="camStartMsg">科目を選んで、カメラを起動してな。<br>撮った写真は端末の中に保存されるから、閉じても消えへんで。</p>
+        <button class="start-btn" id="startCam">カメラを起動する</button>
+        <button class="file-btn" id="pickPhoto">カメラアプリで撮って取り込む</button>
+        <button class="link-btn" id="retryCam" hidden>画面内カメラをもう一度試す</button>
+      </div>
+      <div class="vf-ui">
+        <div class="vf-frame"></div>
+        <div class="save-to" id="saveTo"></div>
+        <div class="zoom-badge" id="zoomBadge">1.0×</div>
+        <div class="pinch-hint">ピンチでズーム・ドラッグで移動</div>
+        <button class="flip-btn" id="flipCam" aria-label="カメラを切り替える">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg>
+        </button>
+      </div>
+      <div class="flash" id="flash"></div>
+    </div>
+
+    <div class="cam-controls">
+      <div class="zoom-row">
+        <button class="zoom-btn" id="zoomOut" aria-label="ズームアウト">−</button>
+        <input type="range" id="zoomRange" min="1" max="8" step="0.1" value="1" aria-label="ズーム倍率">
+        <button class="zoom-btn" id="zoomIn" aria-label="ズームイン">＋</button>
+        <span class="zoom-val" id="zoomVal">1.0×</span>
+      </div>
+      <div class="shutter-row">
+        <button class="thumb-btn" id="lastThumb" aria-label="最後に撮った写真を開く"><span class="mini">まだ<br>なし</span></button>
+        <button class="shutter" id="shutter" aria-label="撮影する（無音）"><span></span></button>
+        <div class="corr-toggle">
+          <button class="switch on" id="corrSwitch" role="switch" aria-checked="true" aria-label="自動補正"></button>
+          <span>自動補正</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 見返す画面 ===== -->
+  <section class="screen" id="scr-library">
+    <div class="lib-head" id="libHead"></div>
+    <div class="lib-body" id="libBody"></div>
+  </section>
+
+  <!-- ===== 写真詳細 ===== -->
+  <section class="screen" id="scr-detail">
+    <div class="lib-head" style="padding-bottom:2px">
+      <button class="back-btn" id="detailBack">‹ 見返すに戻る</button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </section>
+
+  <nav class="tabbar">
+    <button class="tab sel" id="tab-camera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="14" r="3.5"/></svg>
+      撮る
+    </button>
+    <button class="tab" id="tab-library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>
+      見返す
+    </button>
+  </nav>
+
+  <input type="file" id="fileInput" accept="image/*" capture="environment" hidden>
+  <input type="file" id="libraryInput" accept="image/*" hidden>
+  <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var PALETTE=["#ffd166","#6ee7c8","#7cc7ff","#ff9db1","#c3a6ff","#ffb26b","#9be15d","#f78fb3"];
+  var BOARDS={
+    chem:{title:"化学反応とモル",lines:['<span class="y">2H₂ + O₂ → 2H₂O</span>','物質量 n = m / M','M(H₂O) = 18 g/mol','<span class="p">※ 係数比 ＝ モル比</span>'],sub:"例）水 36g は何mol？ → 36 ÷ 18 = 2.0 mol"},
+    phys:{title:"力と運動",lines:['<span class="y">F = ma</span>　（運動方程式）','v = v₀ + at','x = v₀t + ½at²','<span class="b">※ a は加速度 [m/s²]</span>'],sub:"例）m=2kg, a=3 → F = 6 N"},
+    math:{title:"微分の基本",lines:['<span class="y">(xⁿ)′ = n·xⁿ⁻¹</span>','(sin x)′ = cos x','(eˣ)′ = eˣ','<span class="p">※ 接線の傾き ＝ 微分係数</span>'],sub:"例）f(x)=x³ → f′(x)=3x²"},
+    eng:{title:"Present Perfect",lines:['<span class="y">have + 過去分詞</span>','I have lived here','　since 2026.','<span class="b">since / for の使い分け</span>'],sub:"since + 起点　/　for + 期間"},
+    generic:{title:"板書メモ",lines:['<span class="y">今日のポイント</span>','・定義を確認する','・例題を1問解く','<span class="p">※ レポート提出は来週</span>'],sub:"分からん所は写真にAI説明を付ける"}
+  };
+  var AI={
+    chem:["反応式の係数比は、そのままモル比として使える。","物質量は n = m / M（質量 ÷ モル質量）で出す。","水36gなら 36÷18 で 2.0 mol。まずモルに直すのがコツ。"],
+    phys:["F = ma が運動方程式の芯。力・質量・加速度の関係式。","等加速度運動は v = v₀ + at と x の式の2本で解ける。","単位をそろえる（kg・m/s²）と計算ミスが減る。"],
+    math:["xⁿ の微分は、指数を前に出して指数を1つ減らす。","sin・eˣ の微分は形がほぼ変わらんのが特徴。","微分係数 ＝ その点での接線の傾き、と覚えると応用が効く。"],
+    eng:["現在完了は have + 過去分詞で「今につながる過去」を表す。","since は起点（since 2026）、for は期間（for 3 years）。","日本語に直訳せんと、時間の幅で捉えると分かりやすい。"],
+    generic:["このページの要点を3つに絞って説明する想定の見本やで。","本番では写真の中身を読んで、短い要点だけ返す。","説明は写真に付いて保存されるから、テスト前にも読み返せる。"]
+  };
+  var TOPICS={chem:"化学反応とモル",phys:"力と運動",math:"微分の基本",eng:"Present Perfect",generic:"板書メモ"};
+
+  /* ---------- 状態（初期値は見本。端末内保存があればそっちを読み込む） ---------- */
+  var subjects=[
+    {id:"chem",name:"化学",color:PALETTE[0],zoom:3.2},
+    {id:"phys",name:"物理",color:PALETTE[2],zoom:2.4},
+    {id:"math",name:"数学",color:PALETTE[1],zoom:1.0},
+    {id:"eng",name:"英語",color:PALETTE[3],zoom:1.6}
+  ];
+  var nextId=100, quotaMax=20, quotaLeft=18, autoCorr=true;
+  function mkSample(sid,date,time,ts,corrected,ai){
+    return {id:nextId++,subjectId:sid,date:date,time:time,ts:ts,corrected:corrected,ai:ai||null,board:BOARDS[sid]?sid:"generic",sample:true};
+  }
+  var photos=[
+    mkSample("chem","12月30日（水）","10:42",Date.UTC(2026,11,30,1,42),true,AI.chem),
+    mkSample("chem","12月30日（水）","10:57",Date.UTC(2026,11,30,1,57),false,null),
+    mkSample("chem","12月23日（水）","10:38",Date.UTC(2026,11,23,1,38),true,null),
+    mkSample("chem","12月23日（水）","11:05",Date.UTC(2026,11,23,2,5),false,null),
+    mkSample("phys","12月29日（火）","13:12",Date.UTC(2026,11,29,4,12),true,null),
+    mkSample("phys","12月22日（火）","13:20",Date.UTC(2026,11,22,4,20),false,null),
+    mkSample("math","12月28日（月）","9:15",Date.UTC(2026,11,28,0,15),false,null),
+    mkSample("eng","12月26日（土）","15:03",Date.UTC(2026,11,26,6,3),true,null)
+  ];
+  photos.sort(function(a,b){return b.ts-a.ts});
+  var currentSubject="chem", libSubject=null, detailId=null, detailMode="after";
+  var camStream=null, camLive=false, facingMode="environment", camWasLive=false;
+  /* 画面内カメラ（getUserMedia）が使えへん時は、iPhoneのカメラで撮る形に切り替える。
+     リンク先の画面の中（iframe）で開くと、許可を押しても止められることがあるため。 */
+  var embedded=false;
+  try{embedded=window.self!==window.top}catch(e){embedded=true}
+  var camBlocked=false, camBlockReason="", camStarting=false;
+  function cameraPolicyBlocked(){
+    try{
+      var pp=document.permissionsPolicy||document.featurePolicy;
+      if(pp&&pp.allowsFeature)return !pp.allowsFeature("camera");
+    }catch(e){}
+    return false;
+  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    camBlocked=true;camBlockReason="unsupported";
+  }else if(cameraPolicyBlocked()){
+    camBlocked=true;camBlockReason="policy";
+  }
+  var pan={x:0,y:0};
+  var storageOK=false, stateLoaded=false, deferredPrompt=null;
+  var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
+
+  function $(id){return document.getElementById(id)}
+  function subj(id){for(var i=0;i<subjects.length;i++)if(subjects[i].id===id)return subjects[i];return subjects[0]}
+  function photoTitle(p){return p.title||TOPICS[p.board]||"板書"}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  var toastTimer=null;
+  function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show")},2800)}
+  function boardHTML(key){
+    var b=BOARDS[key]||BOARDS.generic;
+    var lines=b.lines.map(function(l){return '<div class="b-line">'+l+"</div>"}).join("");
+    return '<div class="b-ttl">'+esc(b.title)+"</div>"+lines+'<div class="b-sub">'+esc(b.sub)+"</div>";
+  }
+
+  /* ---------- 端末内保存（IndexedDB） ---------- */
+  var db=null;
+  function openDB(){
+    return new Promise(function(resolve,reject){
+      if(!window.indexedDB){reject(new Error("no-idb"));return}
+      var req=indexedDB.open("daigaku-camera",1);
+      req.onupgradeneeded=function(){
+        var d=req.result;
+        if(!d.objectStoreNames.contains("kv"))d.createObjectStore("kv");
+        if(!d.objectStoreNames.contains("photos"))d.createObjectStore("photos",{keyPath:"id"});
+      };
+      req.onsuccess=function(){db=req.result;resolve(db)};
+      req.onerror=function(){reject(req.error)};
+      req.onblocked=function(){reject(new Error("blocked"))};
+    });
+  }
+  function tx(store,mode,fn){
+    return new Promise(function(resolve,reject){
+      if(!db){reject(new Error("no-db"));return}
+      var t=db.transaction(store,mode),s=t.objectStore(store),out;
+      try{out=fn(s)}catch(e){reject(e);return}
+      t.oncomplete=function(){resolve(out&&out.result!==undefined?out.result:out)};
+      t.onerror=function(){reject(t.error)};
+      t.onabort=function(){reject(t.error||new Error("abort"))};
+    });
+  }
+  function saveMeta(){
+    if(!storageOK)return;
+    tx("kv","readwrite",function(s){
+      s.put({subjects:subjects,currentSubject:currentSubject,autoCorr:autoCorr,quotaLeft:quotaLeft,nextId:nextId},"meta");
+    }).catch(function(){});
+  }
+  var metaTimer=null;
+  function saveMetaSoon(){clearTimeout(metaTimer);metaTimer=setTimeout(saveMeta,400)}
+  function savePhoto(p){
+    if(!storageOK)return Promise.resolve(false);
+    return tx("photos","readwrite",function(s){s.put(p)}).then(function(){return true}).catch(function(){return false});
+  }
+  function deletePhotoDB(id){
+    if(!storageOK)return;
+    tx("photos","readwrite",function(s){s.delete(id)}).catch(function(){});
+  }
+  function requestPersist(){
+    if(navigator.storage&&navigator.storage.persist){
+      navigator.storage.persist().catch(function(){});
+    }
+  }
+  function loadState(){
+    openDB().then(function(){
+      return Promise.all([
+        tx("kv","readonly",function(s){return s.get("meta")}),
+        tx("photos","readonly",function(s){return s.getAll()})
+      ]);
+    }).then(function(res){
+      storageOK=true;
+      var meta=res[0],saved=res[1];
+      if(meta&&meta.subjects&&meta.subjects.length){
+        subjects=meta.subjects;
+        currentSubject=meta.currentSubject||subjects[0].id;
+        if(!subjects.some(function(s){return s.id===currentSubject}))currentSubject=subjects[0].id;
+        autoCorr=meta.autoCorr!==false;
+        quotaLeft=typeof meta.quotaLeft==="number"?meta.quotaLeft:quotaLeft;
+        nextId=meta.nextId||nextId;
+        photos=(saved||[]).sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+      }else{
+        /* 初回：見本ごと端末に保存して、次からはそのまま残る */
+        saveMeta();
+        photos.forEach(function(p){savePhoto(p)});
+      }
+      stateLoaded=true;
+      syncCorrSwitch();renderChips();renderViewfinder();renderLastThumb();renderLibrary();
+      requestPersist();
+    }).catch(function(){
+      storageOK=false;stateLoaded=true;
+      /* 保存できへん画面（プライベートモード等）では、その場限りで動く */
+    });
+  }
+
+  /* ---------- カメラ画面 ---------- */
+  function renderChips(){
+    var html=subjects.map(function(s){
+      return '<button class="chip'+(s.id===currentSubject?" sel":"")+'" data-subj="'+s.id+'"><span class="dot" style="background:'+s.color+'"></span>'+esc(s.name)+"</button>";
+    }).join("");
+    html+='<button class="chip add" id="addSubj">＋ 科目を作る</button>';
+    $("chips").innerHTML=html;
+    Array.prototype.forEach.call($("chips").querySelectorAll("[data-subj]"),function(el){
+      el.addEventListener("click",function(){selectSubject(el.getAttribute("data-subj"))});
+    });
+    $("addSubj").addEventListener("click",openAddSubject);
+  }
+  function selectSubject(id){
+    currentSubject=id;pan={x:0,y:0};
+    renderChips();renderViewfinder();saveMetaSoon();
+    toast(subj(id).name+"に保存する（ズーム "+subj(id).zoom.toFixed(1)+"× を復元）");
+  }
+  function renderViewfinder(){
+    var s=subj(currentSubject);
+    var board=$("vfBoard");
+    board.innerHTML=boardHTML(BOARDS[s.id]?s.id:"generic");
+    board.style.transform="translate("+pan.x+"px,"+pan.y+"px) scale("+(0.52+s.zoom*0.14)+") rotate(-1.2deg)";
+    board.style.filter="brightness(.88) contrast(.96)";
+    var video=$("camVideo");
+    if(video)video.style.transform="translate("+pan.x+"px,"+pan.y+"px) scale("+s.zoom+")";
+    $("zoomBadge").textContent=s.zoom.toFixed(1)+"×";
+    $("zoomVal").textContent=s.zoom.toFixed(1)+"×";
+    $("zoomRange").value=s.zoom;
+    $("saveTo").innerHTML='<span class="dot" style="background:'+s.color+'"></span>'+esc(s.name)+"に保存";
+  }
+  function setZoom(z){
+    var s=subj(currentSubject);
+    s.zoom=Math.max(1,Math.min(8,Math.round(z*10)/10));
+    renderViewfinder();saveMetaSoon();
+  }
+  $("zoomRange").addEventListener("input",function(){setZoom(parseFloat(this.value))});
+  $("zoomIn").addEventListener("click",function(){setZoom(subj(currentSubject).zoom+0.5)});
+  $("zoomOut").addEventListener("click",function(){setZoom(subj(currentSubject).zoom-0.5)});
+
+  /* ピンチ＋ドラッグ */
+  var pointers={},pinchStart=null,dragStart=null;
+  var vf=$("viewfinder");
+  vf.addEventListener("pointerdown",function(e){
+    if(e.target.closest&&e.target.closest("button"))return;
+    try{vf.setPointerCapture(e.pointerId)}catch(err){}
+    pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+    var ids=Object.keys(pointers);
+    if(ids.length===2){
+      var a=pointers[ids[0]],b=pointers[ids[1]];
+      pinchStart={dist:Math.hypot(a.x-b.x,a.y-b.y),zoom:subj(currentSubject).zoom};
+      dragStart=null;
+    }else if(ids.length===1){
+      dragStart={x:e.clientX-pan.x,y:e.clientY-pan.y};
+    }
+  });
+  vf.addEventListener("pointermove",function(e){
+    if(!pointers[e.pointerId])return;
+    pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+    var ids=Object.keys(pointers);
+    if(ids.length===2&&pinchStart){
+      var a=pointers[ids[0]],b=pointers[ids[1]];
+      var d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(pinchStart.dist>0)setZoom(pinchStart.zoom*d/pinchStart.dist);
+    }else if(ids.length===1&&dragStart){
+      pan.x=Math.max(-140,Math.min(140,e.clientX-dragStart.x));
+      pan.y=Math.max(-90,Math.min(90,e.clientY-dragStart.y));
+      renderViewfinder();
+    }
+  });
+  function endPointer(e){delete pointers[e.pointerId];if(Object.keys(pointers).length<2)pinchStart=null;if(!Object.keys(pointers).length)dragStart=null}
+  vf.addEventListener("pointerup",endPointer);
+  vf.addEventListener("pointercancel",endPointer);
+  vf.addEventListener("wheel",function(e){e.preventDefault();setZoom(subj(currentSubject).zoom+(e.deltaY<0?0.3:-0.3))},{passive:false});
+
+  function syncCorrSwitch(){
+    var sw=$("corrSwitch");
+    sw.classList.toggle("on",autoCorr);
+    sw.setAttribute("aria-checked",autoCorr?"true":"false");
+  }
+  $("corrSwitch").addEventListener("click",function(){
+    autoCorr=!autoCorr;syncCorrSwitch();saveMeta();
+    toast(autoCorr?"自動補正オン（必要な時だけ直す）":"自動補正オフ");
+  });
+
+  function todayLabel(){
+    var d=new Date(),days=["日","月","火","水","木","金","土"];
+    return (d.getMonth()+1)+"月"+d.getDate()+"日（"+days[d.getDay()]+"）";
+  }
+  function nowTime(){var d=new Date();return d.getHours()+":"+("0"+d.getMinutes()).slice(-2)}
+
+  /* ---------- 本物のカメラ ---------- */
+  function setCamMsg(msg){$("camStartMsg").innerHTML=msg}
+  function blockedMsg(){
+    if(camBlockReason==="policy"||embedded){
+      return "この開き方では画面の中のカメラが止められとるみたい。<br>下のボタンを押すとiPhoneのカメラが開いて、撮った写真はそのまま科目に入るで。<br>※この撮り方やとシャッター音は出る。";
+    }
+    if(camBlockReason==="unsupported"){
+      return "この画面では画面の中のカメラが使えへん。<br>下のボタンを押すとカメラが開いて、撮った写真はそのまま科目に入るで。<br>※この撮り方やとシャッター音は出る。";
+    }
+    return "カメラの許可が下りへんかった。<br>下のボタンならそのまま撮れるで。画面内カメラを使いたい時は、iPhoneの「設定」でこのサイトのカメラを許可してから、もう一度試してな。";
+  }
+  function updateCamStartUI(){
+    var startBtn=$("startCam"),pickBtn=$("pickPhoto"),retryBtn=$("retryCam");
+    startBtn.disabled=camStarting;
+    if(camBlocked){
+      startBtn.textContent="カメラで撮る";
+      pickBtn.textContent="写真を選んで取り込む";
+      retryBtn.hidden=(camBlockReason!=="denied");
+      $("silentTxt").textContent="音あり";
+      $("silentBadge").style.background="rgba(255,209,102,.16)";
+      $("silentBadge").style.color="#ffd166";
+      $("shutter").setAttribute("aria-label","カメラアプリで撮影する");
+      document.querySelector(".pinch-hint").textContent="カメラアプリで撮って、そのまま科目に保存";
+    }else{
+      startBtn.textContent=camStarting?"カメラを起動しとる…":"カメラを起動する";
+      pickBtn.textContent="カメラアプリで撮って取り込む";
+      retryBtn.hidden=true;
+      $("silentTxt").textContent="無音";
+      $("silentBadge").style.background="";
+      $("silentBadge").style.color="";
+      $("shutter").setAttribute("aria-label","撮影する（無音）");
+      document.querySelector(".pinch-hint").textContent="ピンチでズーム・ドラッグで移動";
+    }
+  }
+  function setCamBlocked(reason){
+    camBlocked=true;camBlockReason=reason;camWasLive=false;
+    stopCamera();
+    setCamMsg(blockedMsg());
+    updateCamStartUI();
+  }
+  function stopCamera(){
+    if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
+    var video=$("camVideo");if(video)video.srcObject=null;
+    camLive=false;vf.classList.remove("live");
+  }
+  function startCamera(){
+    if(camStarting||camLive)return;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      setCamBlocked("unsupported");
+      return;
+    }
+    if(cameraPolicyBlocked()){setCamBlocked("policy");return}
+    camStarting=true;updateCamStartUI();
+    setCamMsg("カメラを起動しとる…<br>許可の画面が出たら「許可」を押してな。");
+    stopCamera();
+    navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:facingMode},width:{ideal:1920},height:{ideal:1080}},
+      audio:false
+    }).then(function(stream){
+      camStream=stream;
+      var video=$("camVideo");
+      video.srcObject=stream;
+      /* 再生開始の失敗で、せっかく取れたカメラまで失敗扱いにせえへん */
+      var played=video.play();
+      if(played&&played.catch)played.catch(function(){});
+      camStarting=false;camBlocked=false;camBlockReason="";
+      camLive=true;camWasLive=true;
+      vf.classList.add("live");
+      updateCamStartUI();renderViewfinder();
+      toast("カメラ起動した。"+subj(currentSubject).name+"に保存するで");
+    }).catch(function(err){
+      camStarting=false;
+      var name=err&&err.name?err.name:"";
+      if(name==="NotAllowedError"||name==="SecurityError"){
+        /* 許可が下りへん／埋め込み画面で止められた時は、撮れる方を主ボタンにする */
+        setCamBlocked(embedded?"policy":"denied");
+        toast("「カメラで撮る」を押してな");
+      }else if(name==="NotFoundError"||name==="OverconstrainedError"){
+        setCamBlocked("unsupported");
+        toast("「カメラで撮る」を押してな");
+      }else{
+        camLive=false;vf.classList.remove("live");
+        setCamMsg("カメラを起動できへんかった（"+esc(name||"不明なエラー")+"）。<br>もう一度押すか、下のボタンで撮ってな。");
+        updateCamStartUI();
+        toast("カメラを起動できへんかった");
+      }
+    });
+  }
+  function openNativeCamera(){$("fileInput").click()}
+  $("startCam").addEventListener("click",function(){
+    /* 止められとる時は、タップの勢いのままiPhoneのカメラを開く（非同期やと開かへんことがある） */
+    if(camBlocked)openNativeCamera();
+    else startCamera();
+  });
+  $("pickPhoto").addEventListener("click",function(){
+    if(camBlocked)$("libraryInput").click();
+    else openNativeCamera();
+  });
+  $("retryCam").addEventListener("click",function(){
+    camBlocked=false;camBlockReason="";updateCamStartUI();startCamera();
+  });
+  $("flipCam").addEventListener("click",function(){
+    facingMode=(facingMode==="environment")?"user":"environment";
+    stopCamera();startCamera();
+  });
+  /* アプリを離れたらカメラを止めて、戻ったら再開する */
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden){if(camLive){camWasLive=true;stopCamera()}}
+    else if(camWasLive&&!camLive&&!camBlocked){startCamera()}
+  });
+  function handlePickedFile(input,prefix){
+    var file=input.files&&input.files[0];
+    input.value="";
+    if(!file)return;
+    var url=URL.createObjectURL(file);
+    var img=new Image();
+    img.onload=function(){
+      var scale=Math.min(1,1920/Math.max(img.naturalWidth,img.naturalHeight));
+      var canvas=document.createElement("canvas");
+      canvas.width=Math.max(2,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(2,Math.round(img.naturalHeight*scale));
+      canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+      URL.revokeObjectURL(url);
+      addRealPhoto(canvas,prefix);
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);toast("その写真を読み込めへんかった")};
+    img.src=url;
+  }
+  $("fileInput").addEventListener("change",function(){handlePickedFile(this,"撮影")});
+  $("libraryInput").addEventListener("change",function(){handlePickedFile(this,"取り込んだ")});
+  function avgBrightness(canvas){
+    var c=document.createElement("canvas");c.width=48;c.height=48;
+    var ctx=c.getContext("2d");ctx.drawImage(canvas,0,0,48,48);
+    try{
+      var d=ctx.getImageData(0,0,48,48).data,sum=0,n=0;
+      for(var i=0;i<d.length;i+=16){sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];n++}
+      return n?sum/n:128;
+    }catch(e){return 128}
+  }
+  function addRealPhoto(canvas,verb){
+    var s=subj(currentSubject);
+    var dark=avgBrightness(canvas)<105;
+    var corrected=autoCorr&&dark;
+    var p={id:nextId++,subjectId:s.id,date:todayLabel(),time:nowTime(),ts:Date.now(),
+      corrected:corrected,ai:null,board:"generic",title:"撮影した写真",
+      img:canvas.toDataURL("image/jpeg",0.9)};
+    photos.unshift(p);
+    renderLastThumb();saveMeta();
+    savePhoto(p).then(function(ok){
+      if(storageOK&&!ok)toast("保存に失敗した。容量を確認してな");
+    });
+    toast(verb+" → "+s.name+"に保存"+(corrected?"（暗かったから明るく補正）":"")+(storageOK?"":"（この画面では閉じると消える）"));
+    if(!camLive){
+      setCamMsg(esc(s.name)+"に保存したで。左下の小さい写真を押すと見返せる。<br>続けて撮るなら、もう一度ボタンを押してな。");
+    }
+    return p;
+  }
+  function captureFromVideo(){
+    var video=$("camVideo");
+    var vw=video.videoWidth,vh=video.videoHeight;
+    if(!vw||!vh){toast("カメラの映像がまだ来てへん。少し待ってな");return}
+    var rect=vf.getBoundingClientRect();
+    var zoom=subj(currentSubject).zoom;
+    var cover=Math.max(rect.width/vw,rect.height/vh);
+    var visW=rect.width/cover,visH=rect.height/cover;
+    var cropW=visW/zoom,cropH=visH/zoom;
+    var cx=vw/2-(pan.x/zoom)/cover,cy=vh/2-(pan.y/zoom)/cover;
+    var sx=Math.max(0,Math.min(vw-cropW,cx-cropW/2));
+    var sy=Math.max(0,Math.min(vh-cropH,cy-cropH/2));
+    var outScale=Math.min(1,1920/cropW);
+    var canvas=document.createElement("canvas");
+    canvas.width=Math.max(2,Math.round(cropW*outScale));
+    canvas.height=Math.max(2,Math.round(cropH*outScale));
+    canvas.getContext("2d").drawImage(video,sx,sy,cropW,cropH,0,0,canvas.width,canvas.height);
+    addRealPhoto(canvas,"無音で撮影");
+  }
+  $("shutter").addEventListener("click",function(){
+    if(!camLive){
+      if(camBlocked)openNativeCamera();
+      else startCamera();
+      return;
+    }
+    var f=$("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+    captureFromVideo();
+  });
+  function renderLastThumb(){
+    if(!photos.length){$("lastThumb").innerHTML='<span class="mini">まだ<br>なし</span>';return}
+    var p=photos[0];
+    if(p.img){$("lastThumb").innerHTML='<img src="'+p.img+'" alt="">'}
+    else{$("lastThumb").innerHTML='<span class="mini" id="lastThumbTxt"></span>';$("lastThumbTxt").textContent=photoTitle(p)}
+  }
+  $("lastThumb").addEventListener("click",function(){
+    if(!photos.length){toast("まだ写真がないで");return}
+    openDetail(photos[0].id);
+  });
+
+  /* ---------- シート ---------- */
+  function openSheet(html){$("sheet").innerHTML='<div class="grip"></div>'+html;$("overlay").classList.add("open")}
+  function closeSheet(){$("overlay").classList.remove("open")}
+  $("overlay").addEventListener("click",function(e){if(e.target===this)closeSheet()});
+
+  function openAddSubject(){
+    var color=PALETTE[subjects.length%PALETTE.length];
+    openSheet(
+      "<h3>科目を作る</h3><p class='sub'>科目名を入力したら、ボタンと保存場所が1個増える。作った科目は端末に残るで。</p>"+
+      "<input type='text' id='newSubjName' placeholder='例）材料科学' maxlength='12' autocomplete='off'>"+
+      "<div class='color-preview'><span class='dot' style='background:"+color+"'></span>色は自動で付く</div>"+
+      "<button class='primary-btn' id='createSubj'>この科目を作る</button>"
+    );
+    var input=$("newSubjName");input.focus();
+    function create(){
+      var name=input.value.trim();
+      if(!name){toast("科目名を入れてな");input.focus();return}
+      var id="s"+(nextId++);
+      subjects.push({id:id,name:name,color:color,zoom:2.0});
+      closeSheet();selectSubject(id);saveMeta();
+      toast("「"+name+"」を作った。そのまま撮れるで");
+    }
+    $("createSubj").addEventListener("click",create);
+    input.addEventListener("keydown",function(e){if(e.key==="Enter")create()});
+  }
+
+  /* ---------- ホーム画面・使い方ガイド ---------- */
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault();deferredPrompt=e;
+  });
+  function storageInfo(){
+    var real=photos.filter(function(p){return p.img});
+    var bytes=0;
+    real.forEach(function(p){bytes+=p.img.length*0.75});
+    var mb=(bytes/1048576);
+    return {count:real.length,mb:mb<0.1&&real.length?"0.1未満":mb.toFixed(1)};
+  }
+  function openHomeGuide(){
+    var info=storageInfo();
+    var installHtml;
+    if(standalone){
+      installHtml="<div class='guide-sec'><h4>ホーム画面から起動できとる</h4>"+
+        "<p>今はアプリとして全画面で開いとる状態やで。アイコンをタップするだけで、科目を選んでそのまま撮れる。</p></div>";
+    }else{
+      installHtml="<div class='guide-sec'><h4>iPhoneの場合</h4><ol>"+
+        "<li>このページを<b>Safari</b>で開く（アプリの中の画面やと追加できへんことがある）</li>"+
+        "<li>下の<b>共有ボタン</b>（□に↑）をタップ</li>"+
+        "<li><b>「ホーム画面に追加」</b>を選んで「追加」</li>"+
+        "<li>ホーム画面のアイコンから開くと、全画面のアプリになる</li></ol></div>"+
+        "<div class='guide-sec'><h4>Androidの場合</h4><ol>"+
+        "<li>このページを<b>Chrome</b>で開く</li>"+
+        "<li>右上の<b>⋮メニュー</b>をタップ</li>"+
+        "<li><b>「ホーム画面に追加」</b>か<b>「アプリをインストール」</b>を選ぶ</li></ol></div>"+
+        (deferredPrompt?"<button class='primary-btn' id='installBtn' style='margin-bottom:16px'>この端末にインストールする</button>":"");
+    }
+    openSheet(
+      "<h3>ホーム画面版の使い方</h3><p class='sub'>無料のまま、ホーム画面のアイコンからアプリみたいに使える形やで。</p>"+
+      installHtml+
+      "<div class='guide-sec'><h4>写真の保存について</h4><ul>"+
+      "<li>撮った写真は<b>この端末の中だけ</b>に保存される。閉じても再読み込みしても消えへん</li>"+
+      "<li>写真アプリには入らへん。大事な写真は<b>長押し→「写真アプリに保存」</b>でバックアップしてな</li>"+
+      "<li>ブラウザのデータを消したり、長期間開かへんと、端末側で消されることがある</li>"+
+      "<li>今の保存：写真 <b>"+info.count+"枚</b>（約"+info.mb+"MB）／ "+
+        (storageOK?"端末内保存が有効":"<b>この画面では保存できへん</b>（プライベートモード等）。ホーム画面から開くと保存できる")+"</li>"+
+      "</ul></div>"+
+      "<div class='guide-sec'><h4>撮り方のコツ</h4><ul>"+
+      "<li>撮る前に<b>科目を1タップ</b>。ズーム倍率は科目ごとに覚える</li>"+
+      "<li>後ろの席からは<b>ピンチズーム</b>。ドラッグで位置も動かせる</li>"+
+      "<li>暗い教室では<b>自動補正</b>が明るく直す（必要な時だけ）</li>"+
+      "<li>画面内カメラのシャッターは<b>無音</b>。講義中でも気にならへん</li>"+
+      "<li>リンクの画面の中で開くと画面内カメラが止められることがある。その時は<b>「カメラで撮る」</b>ボタンでiPhoneのカメラが開く（シャッター音は出る）</li>"+
+      "</ul></div>"+
+      "<button class='primary-btn' id='guideClose'>閉じる</button>"
+    );
+    $("guideClose").addEventListener("click",closeSheet);
+    var ib=$("installBtn");
+    if(ib)ib.addEventListener("click",function(){
+      if(!deferredPrompt)return;
+      deferredPrompt["prompt"](); /* インストール確認（beforeinstallprompt） */
+      deferredPrompt.userChoice.then(function(){deferredPrompt=null;closeSheet()});
+    });
+  }
+  $("homeBtn").addEventListener("click",openHomeGuide);
+
+  /* ---------- 見返す ---------- */
+  function showScreen(name){
+    ["camera","library","detail"].forEach(function(n){
+      $("scr-"+n).classList.toggle("active",n===name);
+    });
+    $("tab-camera").classList.toggle("sel",name==="camera");
+    $("tab-library").classList.toggle("sel",name!=="camera");
+  }
+  $("tab-camera").addEventListener("click",function(){showScreen("camera")});
+  $("tab-library").addEventListener("click",function(){libSubject=null;renderLibrary();showScreen("library")});
+
+  function renderLibrary(){
+    var head=$("libHead"),body=$("libBody");
+    if(!libSubject){
+      head.innerHTML="<h2>見返す</h2><p>科目を選ぶと、日付ごとに写真が並ぶ。写真は端末の中だけに保存されとる。</p>";
+      var hasSample=photos.some(function(p){return p.sample});
+      var banner=hasSample
+        ? "<div class='sample-banner'><p>「見本」の板書写真が入っとる。使い方を試したら、まとめて消して自分の写真だけにできるで。</p>"+
+          "<button id='clearSamples'>見本を全部消す</button></div>"
+        : "";
+      body.innerHTML=banner+subjects.map(function(s){
+        var list=photos.filter(function(p){return p.subjectId===s.id});
+        var dates={};list.forEach(function(p){dates[p.date]=1});
+        var latest=list.length?list[0].date:"まだ写真なし";
+        return '<button class="subj-card" data-open="'+s.id+'">'+
+          '<span class="badge" style="background:'+s.color+'">'+esc(s.name.slice(0,1))+"</span>"+
+          '<span class="meta"><span class="name">'+esc(s.name)+'</span><div class="sub">'+list.length+"枚 ・ "+Object.keys(dates).length+"日分 ・ 最新 "+esc(latest)+"</div></span>"+
+          '<span class="chev">›</span></button>';
+      }).join("");
+      var cs=$("clearSamples");
+      if(cs)cs.addEventListener("click",function(){
+        var removed=photos.filter(function(p){return p.sample});
+        photos=photos.filter(function(p){return !p.sample});
+        removed.forEach(function(p){deletePhotoDB(p.id)});
+        renderLastThumb();renderLibrary();
+        toast("見本を"+removed.length+"枚消した。ここからは自分の写真だけやで");
+      });
+      Array.prototype.forEach.call(body.querySelectorAll("[data-open]"),function(el){
+        el.addEventListener("click",function(){libSubject=el.getAttribute("data-open");renderLibrary()});
+      });
+      return;
+    }
+    var s=subj(libSubject);
+    head.innerHTML='<button class="back-btn" id="libBack">‹ 科目一覧</button><h2><span style="color:'+s.color+'">●</span> '+esc(s.name)+'</h2><p>日付ごとにまとまっとる。長押しでメニューが出る。</p>';
+    $("libBack").addEventListener("click",function(){libSubject=null;renderLibrary()});
+    var list=photos.filter(function(p){return p.subjectId===libSubject});
+    if(!list.length){body.innerHTML='<div class="empty">この科目の写真はまだない。<br>「撮る」から1枚撮ってみて。</div>';return}
+    var groups=[],seen={};
+    list.forEach(function(p){if(!seen[p.date]){seen[p.date]=[];groups.push(p.date)}seen[p.date].push(p)});
+    body.innerHTML=groups.map(function(date){
+      var items=seen[date].map(function(p){
+        var b=BOARDS[p.board];
+        var visual=p.img
+          ? '<img class="ph-img" src="'+p.img+'" alt="">'
+          : '<span class="mini-board"><span class="t">'+esc(b.title)+'</span><div class="l">'+b.lines[0].replace(/<[^>]+>/g,"")+'</div><div class="l">'+b.lines[1].replace(/<[^>]+>/g,"")+"</div></span>";
+        return '<button class="ph" data-photo="'+p.id+'" aria-label="'+esc(photoTitle(p))+" "+p.time+'の写真。長押しでメニュー">'+visual+
+          '<span class="ph-foot"><span>'+p.time+"</span>"+
+          (p.sample?'<span class="sample-mark">見本</span>':"")+
+          (p.ai?'<span class="ai-mark">AI要点</span>':"")+"</span></button>";
+      }).join("");
+      return '<div class="date-label">'+esc(date)+'<span class="cnt">'+seen[date].length+'枚</span></div><div class="grid">'+items+"</div>";
+    }).join("");
+    Array.prototype.forEach.call(body.querySelectorAll("[data-photo]"),function(el){
+      var id=parseInt(el.getAttribute("data-photo"),10),timer=null,longPressed=false;
+      el.addEventListener("pointerdown",function(){
+        longPressed=false;
+        timer=setTimeout(function(){longPressed=true;openPhotoMenu(id)},520);
+      });
+      ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+        el.addEventListener(ev,function(){clearTimeout(timer)});
+      });
+      el.addEventListener("contextmenu",function(e){e.preventDefault();openPhotoMenu(id)});
+      el.addEventListener("click",function(){if(!longPressed)openDetail(id)});
+    });
+  }
+
+  /* ---------- 長押しメニュー ---------- */
+  function findPhoto(id){for(var i=0;i<photos.length;i++)if(photos[i].id===id)return photos[i];return null}
+  var ICONS={
+    save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+    move:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13m0 0-3-3m3 3-3 3"/><path d="M20 17H7m0 0 3-3m-3 3 3 3"/></svg>',
+    share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg>',
+    trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>'
+  };
+  function openPhotoMenu(id){
+    var p=findPhoto(id);if(!p)return;
+    var s=subj(p.subjectId);
+    openSheet(
+      "<h3>"+esc(photoTitle(p))+(p.sample?"（見本）":"")+"</h3><p class='sub'>"+esc(s.name)+" ・ "+esc(p.date)+" "+p.time+"（端末の中だけに保存中）</p>"+
+      '<button class="sheet-item" id="mSave"><span class="ic">'+ICONS.save+"</span>写真アプリに保存</button>"+
+      '<button class="sheet-item" id="mMove"><span class="ic">'+ICONS.move+"</span>科目を変える</button>"+
+      '<button class="sheet-item" id="mShare"><span class="ic">'+ICONS.share+"</span>共有する</button>"+
+      '<button class="sheet-item danger" id="mDelete"><span class="ic">'+ICONS.trash+"</span>削除する</button>"
+    );
+    $("mSave").addEventListener("click",function(){saveToPhotoApp(p);closeSheet()});
+    $("mMove").addEventListener("click",function(){openMoveMenu(p)});
+    $("mShare").addEventListener("click",function(){sharePhoto(p);closeSheet()});
+    $("mDelete").addEventListener("click",function(){
+      photos=photos.filter(function(x){return x.id!==id});
+      deletePhotoDB(id);
+      closeSheet();renderLastThumb();
+      if(detailId===id){showScreen("library")}
+      renderLibrary();toast("削除した");
+    });
+  }
+  function openMoveMenu(p){
+    openSheet("<h3>どの科目へ移す？</h3><p class='sub'>移した先の日付グループに入る。</p>"+
+      subjects.filter(function(s){return s.id!==p.subjectId}).map(function(s){
+        return '<button class="sheet-item" data-move="'+s.id+'"><span class="ic"><span style="width:14px;height:14px;border-radius:50%;background:'+s.color+';display:block"></span></span>'+esc(s.name)+"</button>";
+      }).join(""));
+    Array.prototype.forEach.call($("sheet").querySelectorAll("[data-move]"),function(el){
+      el.addEventListener("click",function(){
+        p.subjectId=el.getAttribute("data-move");
+        savePhoto(p);
+        closeSheet();renderLibrary();
+        if(detailId===p.id)renderDetail();
+        toast(subj(p.subjectId).name+"へ移した");
+      });
+    });
+  }
+  function photoBlob(p){
+    return new Promise(function(resolve){
+      if(p.img){
+        var img=new Image();
+        img.onload=function(){
+          var canvas=document.createElement("canvas");
+          canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+          var ctx=canvas.getContext("2d");
+          if(p.corrected)ctx.filter="brightness(1.22) contrast(1.06)";
+          ctx.drawImage(img,0,0);
+          canvas.toBlob(function(blob){resolve({blob:blob,ext:"jpg",type:"image/jpeg"})},"image/jpeg",0.92);
+        };
+        img.onerror=function(){resolve(null)};
+        img.src=p.img;
+        return;
+      }
+      var b=BOARDS[p.board];
+      var lines=b.lines.map(function(l,i){
+        return '<text x="60" y="'+(190+i*62)+'" font-size="34" fill="#f2f5ee" font-family="sans-serif" font-weight="bold">'+esc(l.replace(/<[^>]+>/g,""))+"</text>";
+      }).join("");
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="700"><rect width="960" height="700" fill="#173c31"/><rect x="14" y="14" width="932" height="672" fill="none" stroke="#6b4a2f" stroke-width="22"/><text x="60" y="105" font-size="46" fill="#ffffff" font-family="sans-serif" font-weight="bold">'+esc(b.title)+"</text>"+lines+"</svg>";
+      resolve({blob:new Blob([svg],{type:"image/svg+xml"}),ext:"svg",type:"image/svg+xml"});
+    });
+  }
+  function fileName(p,ext){
+    return subj(p.subjectId).name+"_"+p.date.replace(/[（）]/g,"")+"_"+p.time.replace(":","")+"."+ext;
+  }
+  function downloadBlob(blob,name){
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  }
+  function saveToPhotoApp(p){
+    photoBlob(p).then(function(r){
+      if(!r){toast("保存できへんかった");return}
+      var file=null;
+      try{file=new File([r.blob],fileName(p,r.ext),{type:r.type})}catch(e){}
+      /* iPhoneでは共有シートの「画像を保存」で写真アプリに入る */
+      if(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:"大学きゃめら"}).then(function(){
+          toast("共有シートで「画像を保存」を選ぶと写真アプリに入るで");
+        }).catch(function(){});
+        return;
+      }
+      downloadBlob(r.blob,fileName(p,r.ext));
+      toast("画像を保存した");
+    });
+  }
+  function sharePhoto(p){
+    photoBlob(p).then(function(r){
+      if(r){
+        var file=null;
+        try{file=new File([r.blob],fileName(p,r.ext),{type:r.type})}catch(e){}
+        if(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+          navigator.share({files:[file],title:"大学きゃめら"}).catch(function(){});
+          return;
+        }
+      }
+      shareText(p);
+    });
+  }
+  function shareText(p){
+    var text=subj(p.subjectId).name+"「"+photoTitle(p)+"」"+p.date+" "+p.time+"（大学きゃめら）";
+    if(navigator.share){navigator.share({title:"大学きゃめら",text:text}).catch(function(){})}
+    else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){toast("共有用の文をコピーした")})}
+    else toast(text);
+  }
+
+  /* ---------- 詳細・AI ---------- */
+  function openDetail(id){detailId=id;detailMode="after";renderDetail();showScreen("detail")}
+  $("detailBack").addEventListener("click",function(){
+    var p=findPhoto(detailId);
+    libSubject=p?p.subjectId:null;
+    renderLibrary();showScreen("library");
+  });
+  function renderDetail(){
+    var p=findPhoto(detailId);if(!p)return;
+    var s=subj(p.subjectId);
+    var boardStyle=detailMode==="before"
+      ? "transform:rotate(-2.4deg);filter:brightness(.72) contrast(.92)"
+      : "transform:rotate(0deg);filter:brightness(1.02) contrast(1.03)";
+    var aiHtml;
+    if(p.img&&!p.ai){
+      aiHtml="<h3>AIに要点を聞く</h3><p>本物の写真の中身を読むAIは、まだつながってへん。つないだら、無料枠の範囲で押した写真だけ要点を短く説明する形にする予定やで。</p>";
+    }else if(p.ai){
+      aiHtml="<h3>AIの要点</h3><ul>"+p.ai.map(function(l){return "<li>"+esc(l)+"</li>"}).join("")+"</ul>";
+    }else{
+      aiHtml="<h3>AIに要点を聞く</h3><p>このページの中身を、要点だけ短く説明する。押した写真だけが対象やから、無料枠を無駄に使わへん。</p>"+
+        '<button class="ai-btn" id="aiBtn">この写真を説明してもらう</button>';
+    }
+    var photoHtml=p.img
+      ? '<div class="detail-photo real">'+
+          (p.corrected?'<span class="corr-tag">'+(detailMode==="before"?"元の写真（暗め）":"補正後（明るく）")+"</span>":"")+
+          '<img src="'+p.img+'" alt="撮影した写真" style="'+(p.corrected&&detailMode==="after"?"filter:brightness(1.22) contrast(1.06)":"")+'">'+
+        "</div>"
+      : '<div class="detail-photo">'+
+          (p.corrected?'<span class="corr-tag">'+(detailMode==="before"?"元の写真（傾き・暗さあり）":"補正後（まっすぐ・明るく）")+"</span>":"")+
+          '<div class="board" style="'+boardStyle+'">'+boardHTML(p.board)+"</div>"+
+        "</div>";
+    $("detailBody").innerHTML=photoHtml+
+      (p.corrected
+        ? '<div class="seg"><button id="segBefore" class="'+(detailMode==="before"?"sel":"")+'">元の写真</button><button id="segAfter" class="'+(detailMode==="after"?"sel":"")+'">補正後</button></div>'
+        : '<p style="color:#8b94ad;font-size:12.5px;margin:12px 2px 0">この写真は明るさが足りとったから、補正なしで保存されとる。</p>')+
+      '<div class="detail-meta"><span class="dot" style="background:'+s.color+'"></span><span class="t">'+esc(s.name)+" ・ "+esc(photoTitle(p))+(p.sample?"（見本）":"")+'</span><span class="d">'+esc(p.date)+" "+p.time+"</span></div>"+
+      '<div class="ai-box" id="aiBox">'+aiHtml+
+        '<div class="quota">AI無料枠：今月あと <b>'+quotaLeft+"回</b> / "+quotaMax+'回（超えたら止まる。勝手に課金されへん）<div class="bar"><div class="fill" style="width:'+(quotaLeft/quotaMax*100)+'%"></div></div></div>'+
+      "</div>"+
+      '<button class="sheet-item" id="detailMenu" style="margin-top:16px"><span class="ic">'+ICONS.save+"</span>写真アプリに保存・科目変更・削除（長押しメニュー）</button>";
+    if(p.corrected){
+      $("segBefore").addEventListener("click",function(){detailMode="before";renderDetail()});
+      $("segAfter").addEventListener("click",function(){detailMode="after";renderDetail()});
+    }
+    $("detailMenu").addEventListener("click",function(){openPhotoMenu(p.id)});
+    var aiBtn=$("aiBtn");
+    if(aiBtn)aiBtn.addEventListener("click",function(){runAI(p)});
+  }
+  function runAI(p){
+    if(quotaLeft<=0){toast("今月の無料枠を使い切った。来月まで待ってな");return}
+    var box=$("aiBox");
+    box.innerHTML="<h3>AIが読んどる<span class='dots'>…</span></h3><p>板書の文字を読んで、要点だけに絞っとる。</p>";
+    setTimeout(function(){
+      quotaLeft--;
+      p.ai=AI[p.board]||AI.generic;
+      savePhoto(p);saveMeta();
+      renderDetail();
+      toast("要点を付けた（無料枠あと"+quotaLeft+"回）");
+    },1100);
+  }
+
+  /* ---------- 起動 ---------- */
+  syncCorrSwitch();renderChips();renderViewfinder();renderLastThumb();renderLibrary();
+  updateCamStartUI();
+  if(camBlocked)setCamMsg(blockedMsg());
+  loadState();
+  if(standalone&&!camBlocked){
+    /* ホーム画面から開いたら、すぐ撮れるようにカメラを自動起動 */
+    setTimeout(startCamera,350);
+  }
+})();
+</script>
+</body>
+</html>
